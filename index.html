@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Someone shared a song</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 0%, #1d2b4a 0%, #0a0c14 60%);
+    color: #fff; font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { width: 100%; max-width: 380px; padding: 28px 22px 36px; text-align: center; }
+  .tag { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #96d6ff; margin: 0 0 22px; }
+  .record {
+    width: 210px; height: 210px; margin: 0 auto 24px; border-radius: 50%; position: relative;
+    background: #111 center/cover no-repeat;
+    box-shadow: 0 0 0 5px #0a0c14, 0 0 0 8px #96d6ff, 0 18px 40px rgba(0, 0, 0, .6);
+    animation: spin 9s linear infinite;
+  }
+  .record::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+    border-radius: 50%; background: #0a0c14; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .record { animation: none; } }
+  h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .artist { font-size: 17px; color: #aab3c5; margin: 0 0 28px; overflow-wrap: anywhere; }
+  .buttons { display: grid; gap: 12px; }
+  a.play {
+    display: block; padding: 16px 18px; border-radius: 16px; font-size: 17px; font-weight: 600;
+    color: #fff; text-decoration: none; background: rgba(255, 255, 255, .09);
+    border: 1px solid rgba(255, 255, 255, .16);
+  }
+  a.play:active { background: rgba(255, 255, 255, .2); }
+  a.play.first { background: #96d6ff; color: #08101f; border-color: transparent; }
+  .note { margin-top: 26px; font-size: 13px; color: #6f7a90; }
+</style>
+</head>
+<body>
+<main>
+  <p class="tag">Shared from a Music Pebble</p>
+  <div class="record" id="record"></div>
+  <h1 id="title">A song for you</h1>
+  <p class="artist" id="artist"></p>
+  <div class="buttons" id="buttons"></div>
+  <p class="note">Pick where you listen.</p>
+</main>
+<script>
+  // The pebble's link carries: t = title, a = artist, i = Apple song number, d = Deezer song number.
+  var q = new URLSearchParams(location.search);
+  var song = { title: q.get("t") || "", artist: q.get("a") || "", apple: q.get("i") || "", deezer: q.get("d") || "", appleLink: "" };
+
+  function show() {
+    document.getElementById("title").textContent = song.title || "A song for you";
+    document.getElementById("artist").textContent = song.artist;
+    if (song.title) document.title = song.title + (song.artist ? " · " + song.artist : "");
+    var words = encodeURIComponent((song.title + " " + song.artist).trim());
+    var list = [
+      ["Play on Spotify", "https://open.spotify.com/search/" + words],
+      ["Play on Apple Music", song.appleLink || "https://music.apple.com/us/search?term=" + words],
+      ["Play on YouTube Music", "https://music.youtube.com/search?q=" + words],
+      ["Play on Amazon Music", "https://music.amazon.com/search/" + words],
+      ["Play on Deezer", song.deezer ? "https://www.deezer.com/track/" + song.deezer : "https://www.deezer.com/search/" + words],
+      ["Play on Tidal", "https://tidal.com/search?q=" + words]
+    ];
+    var box = document.getElementById("buttons");
+    box.textContent = "";
+    list.forEach(function (item, n) {
+      var a = document.createElement("a");
+      a.className = "play" + (n === 0 ? " first" : "");
+      a.textContent = item[0];
+      a.href = item[1];
+      box.appendChild(a);
+    });
+  }
+
+  // Apple's public song lookup fills in the cover, the exact Apple Music link and any missing text.
+  window.gotSong = function (answer) {
+    var hit = answer && answer.results && answer.results[0];
+    if (!hit) return;
+    if (!song.title) song.title = hit.trackName || "";
+    if (!song.artist) song.artist = hit.artistName || "";
+    if (hit.trackViewUrl) song.appleLink = hit.trackViewUrl;
+    if (hit.artworkUrl100) {
+      document.getElementById("record").style.backgroundImage =
+        "url(" + hit.artworkUrl100.replace("100x100", "600x600") + ")";
+    }
+    show();
+  };
+
+  show();
+  var ask = document.createElement("script");
+  if (/^\d+$/.test(song.apple)) {
+    ask.src = "https://itunes.apple.com/lookup?id=" + song.apple + "&callback=gotSong";
+  } else if (song.title) {
+    ask.src = "https://itunes.apple.com/search?entity=song&limit=1&term=" +
+      encodeURIComponent(song.title + " " + song.artist) + "&callback=gotSong";
+  }
+  if (ask.src) document.body.appendChild(ask);
+</script>
+</body>
+</html>
